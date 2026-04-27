@@ -1233,6 +1233,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     private MessageObject recordReplyingTopMsg;
     private TL_stories.StoryItem recordReplyingStory;
     private SendMessageChatArguments recordSendMessageChatArguments;
+    private ChatActivity.ReplyQuote recordReplyingQuote;
 
     private final Object sync = new Object();
 
@@ -2222,7 +2223,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         if (hasRaiseChatRecording()) {
             toggleRecordingPause(false);
         } else if (raised) {
-            startRecording(raiseChat.getCurrentAccount(), raiseChat.getDialogId(), null, raiseChat.getThreadMessage(), null, raiseChat.getClassGuid(), false, raiseChat != null ? raiseChat.getMessageChatSendParams() : null, raiseChat != null ? raiseChat.getSendMonoForumPeerId(): 0, raiseChat != null ? raiseChat.getSendMessageSuggestionParams(): null);
+            startRecording(raiseChat.getCurrentAccount(), raiseChat.getDialogId(), null, raiseChat.getThreadMessage(), null, null, raiseChat.getClassGuid(), false, raiseChat != null ? raiseChat.getMessageChatSendParams() : null, raiseChat != null ? raiseChat.getSendMonoForumPeerId(): 0, raiseChat != null ? raiseChat.getSendMessageSuggestionParams(): null);
         } else if (!hasOtherChatPausedRecording()) {
             stopRecording(2, false, 0, false, 0);
         }
@@ -2244,7 +2245,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             return;
         }
         raiseToEarRecord = true;
-        startRecording(raiseChat.getCurrentAccount(), raiseChat.getDialogId(), null, raiseChat.getThreadMessage(), null, raiseChat.getClassGuid(), false, raiseChat != null ? raiseChat.getMessageChatSendParams() : null, raiseChat != null ? raiseChat.getSendMonoForumPeerId(): 0, raiseChat != null ? raiseChat.getSendMessageSuggestionParams(): null);
+        startRecording(raiseChat.getCurrentAccount(), raiseChat.getDialogId(), null, raiseChat.getThreadMessage(), null, null, raiseChat.getClassGuid(), false, raiseChat != null ? raiseChat.getMessageChatSendParams() : null, raiseChat != null ? raiseChat.getSendMonoForumPeerId(): 0, raiseChat != null ? raiseChat.getSendMessageSuggestionParams(): null);
         ignoreOnPause = true;
     }
 
@@ -4403,10 +4404,11 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         return downloadingCurrentMessage;
     }
 
-    public void setReplyingMessage(MessageObject replyToMsg, MessageObject replyToTopMsg, TL_stories.StoryItem storyItem) {
+    public void setReplyingMessage(MessageObject replyToMsg, MessageObject replyToTopMsg, TL_stories.StoryItem storyItem, ChatActivity.ReplyQuote replyQuote) {
         recordReplyingMsg = replyToMsg;
         recordReplyingTopMsg = replyToTopMsg;
         recordReplyingStory = storyItem;
+        recordReplyingQuote = replyQuote;
     }
 
     public void requestRecordAudioFocus(boolean request) {
@@ -4431,6 +4433,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             MessageObject replyToMsg,
             MessageObject replyToTopMsg,
             TL_stories.StoryItem replyStory,
+            ChatActivity.ReplyQuote replyQuote,
             int guid,
             boolean paused,
             SendMessageChatArguments sendMessageChatArguments,
@@ -4453,6 +4456,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         recordReplyingTopMsg = replyToTopMsg;
         recordReplyingStory = replyStory;
         recordSendMessageChatArguments = sendMessageChatArguments;
+        recordReplyingQuote = replyQuote;
         recordingAudioFile = null;
         recordTimeCount = 0L;
         sendAfterDone = 0;
@@ -4672,6 +4676,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             params.suggestionParams = recordMonoForumSuggestionParams;
             params.replyToStoryItem = recordReplyingStory;
             params.sendMessageChatArguments = recordSendMessageChatArguments;
+            params.replyQuote = recordReplyingQuote;
             params.payStars = sendAfterDonePayStars;
             final PendingTranscription transcription = sendAfterDoneTranscription;
             sendAfterDoneTranscription = null;
@@ -4893,6 +4898,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             MessageObject replyToMsg,
             MessageObject replyToTopMsg,
             TL_stories.StoryItem replyStory,
+            ChatActivity.ReplyQuote replyQuote,
             int guid,
             SendMessageChatArguments sendMessageChatArguments,
             long monoForumPeerId,
@@ -4902,6 +4908,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         recordReplyingMsg = replyToMsg;
         recordReplyingTopMsg = replyToTopMsg;
         recordReplyingStory = replyStory;
+        recordReplyingQuote = replyQuote;
         recordSendMessageChatArguments = sendMessageChatArguments;
         recordMonoForumPeerId = monoForumPeerId;
         recordMonoForumSuggestionParams = suggestionParams;
@@ -4912,6 +4919,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             MessageObject replyToMsg,
             MessageObject replyToTopMsg,
             TL_stories.StoryItem replyStory,
+            ChatActivity.ReplyQuote replyQuote,
             int guid,
             SendMessageChatArguments sendMessageChatArguments,
             long monoForumPeerId,
@@ -4925,23 +4933,23 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 || !draft.path.equals(recordingAudioFile.getAbsolutePath())) {
             return false;
         }
-        setAudioRecorderV2Target(replyToMsg, replyToTopMsg, replyStory, guid, sendMessageChatArguments, monoForumPeerId, suggestionParams);
+        setAudioRecorderV2Target(replyToMsg, replyToTopMsg, replyStory, replyQuote, guid, sendMessageChatArguments, monoForumPeerId, suggestionParams);
         NotificationCenter.getInstance(recordingCurrentAccount).postNotificationName(NotificationCenter.recordPaused);
         NotificationCenter.getInstance(recordingCurrentAccount).postNotificationName(NotificationCenter.audioDidSent, recordingGuid, recordingAudio, recordingAudioFile.getAbsolutePath(), true, draft.left, draft.right);
         return true;
     }
 
-    public void prepareResumedRecording(int currentAccount, MediaDataController.DraftVoice draft, long dialogId, MessageObject replyToMsg, MessageObject replyToTopMsg, TL_stories.StoryItem replyStory, int guid, SendMessageChatArguments sendMessageChatArguments, long monoForumPeerId, MessageSuggestionParams suggestionParams) {
+    public void prepareResumedRecording(int currentAccount, MediaDataController.DraftVoice draft, long dialogId, MessageObject replyToMsg, MessageObject replyToTopMsg, TL_stories.StoryItem replyStory, ChatActivity.ReplyQuote replyQuote, int guid, SendMessageChatArguments sendMessageChatArguments, long monoForumPeerId, MessageSuggestionParams suggestionParams) {
         if (audioRecorderV2Active) {
             if (audioRecorderV2RestoredDraft != null && draft.path != null
                     && draft.path.equals(audioRecorderV2RestoredDraft.path)) {
                 // The same draft is still being restored: its preview goes to the latest caller.
                 audioRecorderV2RestoredDraft = draft;
-                setAudioRecorderV2Target(replyToMsg, replyToTopMsg, replyStory, guid, sendMessageChatArguments, monoForumPeerId, suggestionParams);
+                setAudioRecorderV2Target(replyToMsg, replyToTopMsg, replyStory, replyQuote, guid, sendMessageChatArguments, monoForumPeerId, suggestionParams);
                 return;
             }
             // A paused V2 recording outlives the chat pause; show it again instead of rebuilding it.
-            if (showAudioRecorderV2Draft(draft, replyToMsg, replyToTopMsg, replyStory, guid, sendMessageChatArguments, monoForumPeerId, suggestionParams)
+            if (showAudioRecorderV2Draft(draft, replyToMsg, replyToTopMsg, replyStory, replyQuote, guid, sendMessageChatArguments, monoForumPeerId, suggestionParams)
                     || !releaseAudioRecorderV2ForNewRecording()) {
                 return;
             }
@@ -4969,6 +4977,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         recordReplyingMsg = replyToMsg;
         recordReplyingTopMsg = replyToTopMsg;
         recordReplyingStory = replyStory;
+        recordReplyingQuote = replyQuote;
         recordSendMessageChatArguments = sendMessageChatArguments;
         recordTimeCount = draft.recordTimeCount;
 
@@ -5030,7 +5039,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         }
     }
 
-    public void startRecording(int currentAccount, long dialogId, MessageObject replyToMsg, MessageObject replyToTopMsg, TL_stories.StoryItem replyStory, int guid, boolean manual, SendMessageChatArguments sendMessageChatArguments, long monoForumPeerId, MessageSuggestionParams suggestionParams) {
+    public void startRecording(int currentAccount, long dialogId, MessageObject replyToMsg, MessageObject replyToTopMsg, TL_stories.StoryItem replyStory, ChatActivity.ReplyQuote replyQuote, int guid, boolean manual, SendMessageChatArguments sendMessageChatArguments, long monoForumPeerId, MessageSuggestionParams suggestionParams) {
         boolean paused = false;
         if (playingMessageObject != null && isPlayingMessage(playingMessageObject) && !isMessagePaused()) {
             paused = true;
@@ -5053,6 +5062,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 replyToMsg,
                 replyToTopMsg,
                 replyStory,
+                replyQuote,
                 guid,
                 paused,
                 sendMessageChatArguments,
