@@ -13716,7 +13716,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             final boolean proxyVisible = proxyEnabled && !TextUtils.isEmpty(proxyAddress)
                     || getMessagesController().blockedCountry && !SharedConfig.proxyList.isEmpty();
 
-            if (proxyVisible) {
+            if (true) {
                 io.addGap();
                 io.add(proxyMenuSubItem);
             }
