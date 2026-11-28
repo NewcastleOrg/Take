@@ -1,0 +1,42 @@
+name: Export Commit Messages
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_range:
+        description: 'Commit range: FROM TO'
+        required: true
+        type: string
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Generate commits.txt
+        env:
+          COMMIT_RANGE: ${{ inputs.commit_range }}
+        run: |
+          read -r FROM_COMMIT TO_COMMIT <<< "$COMMIT_RANGE"
+
+          if [[ -z "$FROM_COMMIT" || -z "$TO_COMMIT" ]]; then
+            echo "Enter two commit SHAs separated by a space"
+            exit 1
+          fi
+
+          git log \
+            --pretty=format:"• %s" \
+            "$FROM_COMMIT..$TO_COMMIT" \
+            --reverse > commits.txt
+
+      - name: Upload commits.txt
+        uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          name: commits
+          path: commits.txt
