@@ -16,11 +16,14 @@ import java.util.ArrayList;
  */
 public class tgAccountConfig {
 
+    public boolean hideStories = false;
+
     /** Pinned chats of the All chats list, top first (see aexPins). */
     public final ArrayList<Long> mainPins = new ArrayList<>();
 
     public void save(SharedPreferences.Editor editor) {
         editor.putString("mainPins", TextUtils.join(",", mainPins));
+        editor.putBoolean("hideStories", hideStories);
     }
 
     public void load(SharedPreferences preferences) {
@@ -31,9 +34,11 @@ public class tgAccountConfig {
             } catch (NumberFormatException ignore) {
             }
         }
+        hideStories = preferences.getBoolean("hideStories", false);
     }
 
     public void reset() {
         mainPins.clear();
+        hideStories = false;
     }
 }
