@@ -12681,9 +12681,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (StoryRecorder.isVisible() || (getLastStoryViewer() != null && getLastStoryViewer().isFullyVisible())) {
             animated = false;
         }
-        boolean onlySelfStories = !isArchive() && getStoriesController().hasOnlySelfStories();
+        // tgmod: hide-stories toggle (per-account) suppresses the dialog-list stories bar entirely.
+        boolean hideStories = getUserConfig().aex.hideStories;
+        boolean onlySelfStories = !hideStories && !isArchive() && getStoriesController().hasOnlySelfStories();
         boolean newVisibility;
-        if (communityId != 0) {
+        if (communityId != 0 || hideStories) {
             newVisibility = false;
         } else if (isArchive()) {
             newVisibility = !getStoriesController().getHiddenList().isEmpty();
@@ -13656,6 +13658,18 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             Bundle args = new Bundle();
             args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
             presentFragment(new ChatActivity(args));
+        });
+        boolean storiesHidden = getUserConfig().aex.hideStories;
+
+        io.add(R.drawable.msg_stories_myhide, getString(storiesHidden ? R.string.ShowStories : R.string.HideStories), () -> {
+            boolean hide = !getUserConfig().aex.hideStories;
+
+            getUserConfig().aex.hideStories = hide;
+            getUserConfig().saveConfig(false);
+
+            updateStoriesVisibility(true);
+
+            Toast.makeText(getParentActivity(), getString(hide ? R.string.StoriesHidden : R.string.StoriesShown), Toast.LENGTH_SHORT).show();
         });
         if (ApplicationLoader.applicationLoaderInstance != null) {
             ApplicationLoader.applicationLoaderInstance.addItemOptions(io);
