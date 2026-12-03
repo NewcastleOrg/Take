@@ -418,6 +418,11 @@ jobs:
       # NATIVE CACHE
       # ============================================================
 
+      - name: Check native source files
+        run: |
+          find TMessagesProj/jni -type l -print -exec readlink {} \;
+          find TMessagesProj -name CMakeLists.txt -type l -print -exec readlink {} \;
+
       - name: Cache native CMake / NDK build
         uses: actions/cache@v6
         with:
