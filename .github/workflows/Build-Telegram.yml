@@ -77,6 +77,20 @@ jobs:
           ref: ${{ inputs.branch }}
           submodules: recursive
 
+      - name: Verify native symlinks
+        run: |
+          for link in \
+            TMessagesProj/jni/mtproto-engine/bench/telegramcore-client/Vendor/OpenSSLEncryptionProvider \
+            TMessagesProj/jni/mtproto-engine/bench/mtprotokit-client/Vendor/OpenSSLEncryptionProvider \
+            TMessagesProj/jni/mtproto-engine/bench/mtprotokit-client/Vendor/MtProtoKit
+          do
+            if [ -e "$link" ]; then
+              echo "OK: $link"
+            else
+              echo "BROKEN: $link"
+            fi
+          done
+
       # ============================================================
       # CONFIGURE BUILD TYPE
       # ============================================================
