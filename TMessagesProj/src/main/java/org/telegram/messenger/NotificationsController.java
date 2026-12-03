@@ -3973,7 +3973,7 @@ public class NotificationsController extends BaseController implements Notificat
                     }
                     newSettingsHash = Utilities.MD5(newSettings.toString());
                     newSettings.setLength(0);
-                    if (isInApp && importance != channelImportance) {
+                    if (isInApp && (importance != channelImportance || !isEmptyVibration(vibrationPattern) != vibrate)) {
                         shouldOverwrite = true;
                     } else if (!newSettingsHash.equals(settings)) {
                         SharedPreferences.Editor editor = null;
