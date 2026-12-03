@@ -10736,6 +10736,7 @@
     <string name="PasskeyLastUsedOn">Last used %s</string>
     <string name="PasskeyAdd">Add Passkey</string>
     <string name="PasskeyInfo">Your passkey is stored securely in your password manager. **Learn more >**</string>
+    <string name="PasskeyGoogleManagerInfo">Google Password Manager does not accept passkeys from this app. Choose another password manager, such as Bitwarden or KeePassDX.</string>
     <string name="PasskeyFeatureTitle">Protect your account</string>
     <string name="PasskeyFeatureSubtitle">Log in safely and keep your account secure.</string>
     <string name="PasskeyFeature1Title">Create a Passkey</string>
@@ -12176,4 +12177,26 @@
     <string name="AdsInfoCompactLaunchTitle">Easy to Launch</string>
     <string name="AdsInfoCompactLaunchText">Anyone can launch ads — even with minimal budgets.</string>
     <string name="AdsInfoCompactButton">Launch your Ad</string>
+
+    <!--additional functions-->
+    <string name="HideStories">Hide stories bar</string>
+    <string name="ShowStories">Show stories bar</string>
+    <string name="StoriesHidden">Stories bar is hidden</string>
+    <string name="StoriesShown">Stories bar is displayed</string>
+    <string name="CreateAsSupergroup">Create as supergroup</string>
+    <string name="RefreshStickerSet">Refresh</string>
+    <string name="StickerSetRefreshed">Pack updated</string>
+    <string name="StickerSetRefreshFailed">Couldn\'t refresh the pack</string>
+    <string name="ProxyImportFromClipboard">Import from clipboard</string>
+    <string name="ProxyImportNothing">No new proxy links found in clipboard</string>
+    <string name="ProxyImported_one">%1$d proxy imported</string>
+    <string name="ProxyImported_other">%1$d proxies imported</string>
+    <string name="HideProxySponsorChannel">Hide proxy sponsor</string>
+    <string name="QRLoginTitle">Log in by QR Code</string>
+    <string name="QRLoginSubtitle">Open Telegram on another device and scan this QR code to log in to your account.</string>
+    <string name="QRLoginStep1">Open Telegram on your phone</string>
+    <string name="QRLoginStep2">Go to **Settings** > **Devices** > **Link Desktop Device**</string>
+    <string name="QRLoginStep3">Point your phone at this screen to confirm login</string>
+    <string name="QRLoginButton">Log in by QR Code</string>
+    <string name="QRLoginOrLoginByPhone">Or log in using your phone number</string>
 </resources>
