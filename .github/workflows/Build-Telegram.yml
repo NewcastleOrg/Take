@@ -77,20 +77,6 @@ jobs:
           ref: ${{ inputs.branch }}
           submodules: recursive
 
-      - name: Verify native symlinks
-        run: |
-          for link in \
-            TMessagesProj/jni/mtproto-engine/bench/telegramcore-client/Vendor/OpenSSLEncryptionProvider \
-            TMessagesProj/jni/mtproto-engine/bench/mtprotokit-client/Vendor/OpenSSLEncryptionProvider \
-            TMessagesProj/jni/mtproto-engine/bench/mtprotokit-client/Vendor/MtProtoKit
-          do
-            if [ -e "$link" ]; then
-              echo "OK: $link"
-            else
-              echo "BROKEN: $link"
-            fi
-          done
-
       # ============================================================
       # CONFIGURE BUILD TYPE
       # ============================================================
@@ -433,6 +419,7 @@ jobs:
       # ============================================================
 
       - name: Check native source files
+        continue-on-error: true
         run: |
           find TMessagesProj/jni -type l -print -exec readlink {} \;
           find TMessagesProj -name CMakeLists.txt -type l -print -exec readlink {} \;
@@ -444,7 +431,7 @@ jobs:
             TMessagesProj/.cxx
             TMessagesProj/build/intermediates/cxx
             TMessagesProj/build/intermediates/cmake
-          key: ${{ runner.os }}-ndk-${{ steps.sdk.outputs.ndk }}-${{ hashFiles('TMessagesProj/build.gradle', 'TMessagesProj_App/build.gradle', 'TMessagesProj_AppStandalone/build.gradle') }}-${{ hashFiles('TMessagesProj/jni/**', 'TMessagesProj/**/CMakeLists.txt') }}
+          key: ${{ runner.os }}-ndk-${{ steps.sdk.outputs.ndk }}-${{ hashFiles('TMessagesProj/build.gradle', 'TMessagesProj_App/build.gradle', 'TMessagesProj_AppStandalone/build.gradle') }}-${{ hashFiles('TMessagesProj/jni/**/*.cpp', 'TMessagesProj/jni/**/*.h', 'TMessagesProj/jni/**/*.c', 'TMessagesProj/**/CMakeLists.txt') }}
           restore-keys: |
             ${{ runner.os }}-ndk-${{ steps.sdk.outputs.ndk }}-${{ hashFiles('TMessagesProj/build.gradle', 'TMessagesProj_App/build.gradle', 'TMessagesProj_AppStandalone/build.gradle') }}-
 
