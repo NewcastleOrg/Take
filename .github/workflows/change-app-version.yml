@@ -127,21 +127,22 @@ jobs:
         run: |
           set -euo pipefail
 
-          if [ ! -s app/app.apk ]; then
-            echo "APK file is missing or empty"
+          apktool d -f -s app/app.apk -o decoded
+
+          echo "Checking decoded manifest..."
+          file decoded/AndroidManifest.xml
+
+          if ! grep -q "AndroidManifest.xml" <<< "$(find decoded -maxdepth 1 -name AndroidManifest.xml)"; then
+            echo "Manifest not found"
             exit 1
           fi
-
-          echo "Checking APK archive..."
-          unzip -t app/app.apk
-
-          echo "Decoding APK..."
-          apktool d -f -s -r app/app.apk -o decoded
 
       - name: Change versionCode
         env:
           VERSION_CODE: ${{ inputs.version_code }}
         run: |
+          set -euo pipefail
+
           python3 - <<'PY'
           import os
           import re
@@ -149,22 +150,22 @@ jobs:
           path = "decoded/AndroidManifest.xml"
           version = os.environ["VERSION_CODE"]
 
-          with open(path, "r", encoding="utf-8") as f:
-              content = f.read()
+          with open(path, "rb") as f:
+              content = f.read().decode("utf-8")
 
-          pattern = r'(android:versionCode\s*=\s*")[^"]+(")'
+          pattern = rb'(android:versionCode\s*=\s*")[^"]+(")'
 
           updated, count = re.subn(
               pattern,
-              lambda m: m.group(1) + version + m.group(2),
-              content,
+              lambda m: m.group(1) + version.encode() + m.group(2),
+              content.encode(),
               count=1
           )
 
           if count != 1:
-              raise SystemExit("Could not find versionCode in manifest")
+              raise SystemExit("Could not find versionCode")
 
-          with open(path, "w", encoding="utf-8") as f:
+          with open(path, "wb") as f:
               f.write(updated)
 
           print("New versionCode:", version)
