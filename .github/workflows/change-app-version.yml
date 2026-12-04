@@ -110,10 +110,35 @@ jobs:
             exit 1
           fi
 
-      - name: Install Apktool
+      - name: Install Apktool 3.0.3
         run: |
-          sudo apt-get update
-          sudo apt-get install -y apktool
+          set -euo pipefail
+
+          RELEASE_URL="https://api.github.com/repos/iBotPeaches/Apktool/releases/tags/v3.0.3"
+
+          JAR_URL=$(curl -fsSL "$RELEASE_URL" | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          print(next(
+              a["browser_download_url"]
+              for a in data["assets"]
+              if a["name"].endswith(".jar")
+          ))
+          ')
+
+          sudo mkdir -p /usr/local/lib/apktool
+
+          sudo curl -fL "$JAR_URL" \
+            -o /usr/local/lib/apktool/apktool.jar
+
+          sudo tee /usr/local/bin/apktool > /dev/null <<'EOF'
+          #!/bin/bash
+          exec java -jar /usr/local/lib/apktool/apktool.jar "$@"
+          EOF
+
+          sudo chmod +x /usr/local/bin/apktool
+
+          apktool --version
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
