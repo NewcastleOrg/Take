@@ -126,7 +126,7 @@ jobs:
         env:
           APK_PATH: ${{ inputs.apk_url }}
         run: |
-          apktool d -f -s -r input.apk -o decoded
+          apktool d -f -s -r app.apk -o decoded
 
       - name: Change versionCode
         env:
