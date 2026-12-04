@@ -137,6 +137,7 @@ jobs:
             exit 1
           fi
 
+      
       - name: Change versionCode
         env:
           VERSION_CODE: ${{ inputs.version_code }}
@@ -147,28 +148,30 @@ jobs:
           import os
           import re
 
-          path = "decoded/AndroidManifest.xml"
+          path = "decoded/apktool.yml"
           version = os.environ["VERSION_CODE"]
 
-          with open(path, "rb") as f:
-              content = f.read().decode("utf-8")
+          with open(path, "r", encoding="utf-8") as f:
+              content = f.read()
 
-          pattern = rb'(android:versionCode\s*=\s*")[^"]+(")'
+          pattern = r"(?m)^(\s+versionCode:\s*)['\"]?[^'\r\n\"]+['\"]?\s*$"
 
           updated, count = re.subn(
               pattern,
-              lambda m: m.group(1) + version.encode() + m.group(2),
-              content.encode(),
+              lambda m: m.group(1) + "'" + version + "'",
+              content,
               count=1
           )
 
           if count != 1:
-              raise SystemExit("Could not find versionCode")
+              print("Could not find versionCode in apktool.yml")
+              print(content[:3000])
+              raise SystemExit(1)
 
-          with open(path, "wb") as f:
+          with open(path, "w", encoding="utf-8") as f:
               f.write(updated)
 
-          print("New versionCode:", version)
+          print("Successfully changed versionCode to:", version)
           PY
 
       - name: Rebuild APK container
