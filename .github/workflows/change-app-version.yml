@@ -122,11 +122,21 @@ jobs:
         run: |
           sdkmanager "build-tools;36.0.0"
 
+      
       - name: Decode APK
-        env:
-          APK_PATH: ${{ inputs.apk_url }}
         run: |
-          apktool d -f -s -r app.apk -o decoded
+          set -euo pipefail
+
+          if [ ! -s app/app.apk ]; then
+            echo "APK file is missing or empty"
+            exit 1
+          fi
+
+          echo "Checking APK archive..."
+          unzip -t app/app.apk
+
+          echo "Decoding APK..."
+          apktool d -f -s -r app/app.apk -o decoded
 
       - name: Change versionCode
         env:
