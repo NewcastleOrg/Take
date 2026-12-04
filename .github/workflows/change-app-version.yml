@@ -1,0 +1,220 @@
+name: Modify Existing APK Version
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: "New versionCode"
+        required: true
+        type: string
+        default: "999999"
+      apk_url:
+        description: "Path to existing APK in repository"
+        required: true
+        type: string
+        default: ""
+      artifact_name:
+        description: "Artifact name"
+        required: true
+        type: string
+        default: AppVersionEdit
+
+jobs:
+  modify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Parse APK URL
+        id: source
+        env:
+          APK_URL: ${{ inputs.apk_url }}
+        run: |
+          set -euo pipefail
+          echo "Source:"
+          echo "$APK_URL"
+
+          if [[ "$APK_URL" =~ ^https://github\.com/([^/]+)/([^/]+)/actions/runs/([0-9]+)/artifacts/([0-9]+)/?$ ]]; then
+            echo "type=github-artifact" >> "$GITHUB_OUTPUT"
+            echo "repository=${BASH_REMATCH[1]}/${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
+            echo "run_id=${BASH_REMATCH[3]}" >> "$GITHUB_OUTPUT"
+            echo "artifact_id=${BASH_REMATCH[4]}" >> "$GITHUB_OUTPUT"
+
+            echo "GitHub Actions artifact detected"
+            echo "Repository: ${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
+            echo "Run ID: ${BASH_REMATCH[3]}"
+            echo "Artifact ID: ${BASH_REMATCH[4]}"
+          else
+            echo "type=direct" >> "$GITHUB_OUTPUT"
+            echo "url=$APK_URL" >> "$GITHUB_OUTPUT"
+            echo "Direct URL detected"
+          fi
+
+      - name: Download GitHub Artifact
+        if: steps.source.outputs.type == 'github-artifact'
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ steps.source.outputs.artifact_id }}
+          repository: ${{ steps.source.outputs.repository }}
+          run-id: ${{ steps.source.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: app
+
+      - name: Rename Artifact APK
+        if: steps.source.outputs.type == 'github-artifact'
+        run: |
+          set -euo pipefail
+
+          APK_FILE=$(find app -type f -iname '*.apk' -print -quit)
+
+          if [[ -z "$APK_FILE" ]]; then
+            echo "Error: APK file not found in artifact"
+            find app -type f
+            exit 1
+          fi
+
+          if [[ "$APK_FILE" != "app/app.apk" ]]; then
+            mv "$APK_FILE" app/app.apk
+          fi
+
+          echo "APK saved as app/app.apk"
+
+      - name: Download Direct APK
+        if: steps.source.outputs.type == 'direct'
+        env:
+          APK_URL: ${{ steps.source.outputs.url }}
+        run: |
+          set -euo pipefail
+          mkdir -p app
+
+          curl \
+            --location \
+            --fail-with-body \
+            --retry 3 \
+            --retry-delay 4 \
+            --connect-timeout 30 \
+            --max-time 600 \
+            --output app/app.apk \
+            "$APK_URL"
+
+      - name: Validate inputs
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+          APK_PATH: ${{ inputs.apk_url }}
+        run: |
+          if ! [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]]; then
+            echo "Invalid versionCode"
+            exit 1
+          fi
+
+          if (( VERSION_CODE > 2100000000 )); then
+            echo "versionCode too high"
+            exit 1
+          fi
+
+          if [ ! -f "$APK_PATH" ]; then
+            echo "APK not found: $APK_PATH"
+            exit 1
+          fi
+
+      - name: Install Apktool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apktool
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android Build Tools
+        run: |
+          sdkmanager "build-tools;36.0.0"
+
+      - name: Decode APK
+        env:
+          APK_PATH: ${{ inputs.apk_url }}
+        run: |
+          apktool d -f -s -r "$APK_PATH" -o decoded
+
+      - name: Change versionCode
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+
+          path = "decoded/AndroidManifest.xml"
+          version = os.environ["VERSION_CODE"]
+
+          with open(path, "r", encoding="utf-8") as f:
+              content = f.read()
+
+          pattern = r'(android:versionCode\s*=\s*")[^"]+(")'
+
+          updated, count = re.subn(
+              pattern,
+              lambda m: m.group(1) + version + m.group(2),
+              content,
+              count=1
+          )
+
+          if count != 1:
+              raise SystemExit("Could not find versionCode in manifest")
+
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(updated)
+
+          print("New versionCode:", version)
+          PY
+
+      - name: Rebuild APK container
+        run: |
+          apktool b decoded -o rebuilt-unsigned.apk
+
+      - name: Decode signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode \
+            > "$RUNNER_TEMP/release.keystore"
+
+      - name: Align APK
+        run: |
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+
+          "$BUILD_TOOLS/zipalign" \
+            -P 16 -f -v 4 \
+            rebuilt-unsigned.apk \
+            aligned.apk
+
+      - name: Sign APK
+        env:
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$RUNNER_TEMP/release.keystore" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:STORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD \
+            --out ${{ inputs.artifact_name }}.apk \
+            aligned.apk
+
+      - name: Verify APK
+        run: |
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+
+          "$BUILD_TOOLS/apksigner" verify \
+            --verbose --print-certs ${{ inputs.artifact_name }}.apk
+
+          "$BUILD_TOOLS/zipalign" \
+            -c -P 16 -v 4 ${{ inputs.artifact_name }}.apk
+      - name: Upload modified APK
+        uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          name: modified-apk
+          path: ${{ inputs.artifact_name }}.apk
+          retention-days: 14
