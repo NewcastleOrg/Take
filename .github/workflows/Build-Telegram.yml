@@ -692,6 +692,7 @@ jobs:
           name: ${{ steps.build.outputs.artifact_name }}
           path: ${{ steps.build.outputs.module }}/build/outputs/**/*.apk
           if-no-files-found: error
+          retention-days: 30
           archive: false
 
       # ============================================================
