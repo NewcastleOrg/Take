@@ -34,6 +34,10 @@ on:
         description: "Use test signature"
         type: boolean
         default: false
+      increase-version-code:
+        description: "Inflate the app version code"
+        type: boolean
+        default: false
       app-name:
         description: "Artifact name"
         type: string
@@ -76,6 +80,28 @@ jobs:
         with:
           ref: ${{ inputs.branch }}
           submodules: recursive
+
+      # ============================================================
+      # INCREASE APP VERSION CODE
+      # ============================================================
+
+      - name: Increase APP_VERSION_CODE
+        if: ${{ inputs.increase-version-code }}
+        run: |
+          set -euo pipefail
+
+          CURRENT_VERSION=$(grep '^APP_VERSION_CODE=' gradle.properties | cut -d '=' -f 2)
+
+          if [[ ! "$CURRENT_VERSION" =~ ^[0-9]+$ ]]; then
+            echo "ERROR: Invalid APP_VERSION_CODE: $CURRENT_VERSION"
+            exit 1
+          fi
+
+          NEW_VERSION="${CURRENT_VERSION}0"
+
+          sed -i "s/^APP_VERSION_CODE=.*/APP_VERSION_CODE=${NEW_VERSION}/" gradle.properties
+
+          echo "APP_VERSION_CODE: ${CURRENT_VERSION} -> ${NEW_VERSION}"
 
       # ============================================================
       # CONFIGURE BUILD TYPE
