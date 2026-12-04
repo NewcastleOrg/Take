@@ -1,0 +1,349 @@
+name: Patch and Sign APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: "APK URL"
+        required: true
+        type: string
+        default: ""
+      artifact_name:
+        description: "Artifact name"
+        required: true
+        type: string
+        default: FBpatch
+
+permissions:
+  contents: read
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Parse APK URL
+        id: source
+        env:
+          APK_URL: ${{ inputs.apk_url }}
+        run: |
+          set -euo pipefail
+          echo "Source:"
+          echo "$APK_URL"
+
+          if [[ "$APK_URL" =~ ^https://github\.com/([^/]+)/([^/]+)/actions/runs/([0-9]+)/artifacts/([0-9]+)/?$ ]]; then
+            echo "type=github-artifact" >> "$GITHUB_OUTPUT"
+            echo "repository=${BASH_REMATCH[1]}/${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
+            echo "run_id=${BASH_REMATCH[3]}" >> "$GITHUB_OUTPUT"
+            echo "artifact_id=${BASH_REMATCH[4]}" >> "$GITHUB_OUTPUT"
+
+            echo "GitHub Actions artifact detected"
+            echo "Repository: ${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
+            echo "Run ID: ${BASH_REMATCH[3]}"
+            echo "Artifact ID: ${BASH_REMATCH[4]}"
+          else
+            echo "type=direct" >> "$GITHUB_OUTPUT"
+            echo "url=$APK_URL" >> "$GITHUB_OUTPUT"
+            echo "Direct URL detected"
+          fi
+
+      - name: Download GitHub Artifact
+        if: steps.source.outputs.type == 'github-artifact'
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ steps.source.outputs.artifact_id }}
+          repository: ${{ steps.source.outputs.repository }}
+          run-id: ${{ steps.source.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: app
+
+      - name: Rename Artifact APK
+        if: steps.source.outputs.type == 'github-artifact'
+        run: |
+          set -euo pipefail
+
+          APK_FILE=$(find app -type f -iname '*.apk' -print -quit)
+
+          if [[ -z "$APK_FILE" ]]; then
+            echo "Error: APK file not found in artifact"
+            find app -type f
+            exit 1
+          fi
+
+          if [[ "$APK_FILE" != "app/app.apk" ]]; then
+            mv "$APK_FILE" app/app.apk
+          fi
+
+          echo "APK saved as app/app.apk"
+
+      - name: Download Direct APK
+        if: steps.source.outputs.type == 'direct'
+        env:
+          APK_URL: ${{ steps.source.outputs.url }}
+        run: |
+          set -euo pipefail
+          mkdir -p app
+
+          curl \
+            --location \
+            --fail-with-body \
+            --retry 3 \
+            --retry-delay 4 \
+            --connect-timeout 30 \
+            --max-time 600 \
+            --output app/app.apk \
+            "$APK_URL"
+    
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Android build tools
+        uses: android-actions/setup-android@v4
+
+      - name: Install build tools
+        run: |
+          sdkmanager "build-tools;36.0.0"
+          echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
+
+      - name: Download Apktool
+        run: |
+          curl -fL \
+            https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar \
+            -o apktool.jar
+          java -jar apktool.jar --version
+
+      - name: Decode APK
+        run: |
+          test -f app/app.apk
+          java -jar apktool.jar d app/app.apk -o work --force
+
+      - name: Patch fingerprint method
+        continue-on-error: true
+        id: method-1
+        env:
+          TARGET_SHA1: "9723e5838612e9c7c08ca2c6573b6026d7a51f8f"
+        run: |
+          python3 <<'PY'
+          import os
+          import re
+          import sys
+
+          root = "work"
+          target = os.environ["TARGET_SHA1"]
+
+          if not re.fullmatch(r"[0-9a-fA-F]{40}", target):
+              sys.exit("Invalid SHA-1 fingerprint")
+
+          method = re.compile(
+              r"(?ms)^(\.method[^\n]*"
+              r"\bgetFingerprintHashForPackage\(\)Ljava/lang/String;)"
+              r"\n.*?^\.end method"
+          )
+
+          matches = []
+          for directory, _, files in os.walk(root):
+              for filename in files:
+                  if filename.endswith(".smali"):
+                      path = os.path.join(directory, filename)
+                      with open(path, encoding="utf-8") as f:
+                          content = f.read()
+                      if method.search(content):
+                          matches.append((path, content))
+
+          if len(matches) != 1:
+              sys.exit(
+                  f"Expected exactly one matching method; "
+                  f"found {len(matches)}"
+              )
+
+          path, content = matches[0]
+
+          replacement = (
+              r'\1' + "\n"
+              "    .locals 1\n"
+              f'    const-string v0, "{target}"\n'
+              "    return-object v0\n"
+              ".end method"
+          )
+
+          patched, count = method.subn(replacement, content, count=1)
+          if count != 1:
+              sys.exit("Method replacement failed")
+
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(patched)
+
+          print(f"Patched: {path}")
+          PY
+
+      - name: Patch X-Android-Cert header (method 2)
+        if: ${{ steps.method-1.outcome == 'failure' }}
+        env:
+          TARGET_SHA1: "9723e5838612e9c7c08ca2c6573b6026d7a51f8f"
+        run: |
+          python3 <<'PY'
+          import os
+          import re
+          import sys
+
+          root = "work"
+          target = os.environ["TARGET_SHA1"]
+
+          if not re.fullmatch(r"[0-9a-fA-F]{40}", target):
+              sys.exit("Invalid SHA-1 fingerprint")
+
+          header_re = re.compile(
+              r'const-string(?:/jumbo)?\s+'
+              r'([vp]\d+),\s*"X-Android-Cert"'
+          )
+
+          call_re = re.compile(
+              r'invoke-virtual\s+\{([^}]+)\},\s*'
+              r'Ljava/net/URLConnection;->addRequestProperty'
+              r'\(Ljava/lang/String;Ljava/lang/String;\)V'
+              r'|invoke-virtual\s+\{([^}]+)\},\s*'
+              r'Ljava/net/HttpURLConnection;->addRequestProperty'
+              r'\(Ljava/lang/String;Ljava/lang/String;\)V'
+          )
+
+          patched_files = []
+          errors = []
+
+          for directory, _, files in os.walk(root):
+              for filename in files:
+                  if not filename.endswith(".smali"):
+                      continue
+
+                  path = os.path.join(directory, filename)
+
+                  with open(path, encoding="utf-8") as f:
+                      lines = f.readlines()
+
+                  changed = False
+
+                  for i, line in enumerate(lines):
+                      if not header_re.search(line):
+                          continue
+
+                      # Locate the header-setting call in the same method.
+                      end = i + 1
+                      while end < len(lines):
+                          if re.match(r"\s*\.method\b", lines[end]):
+                              break
+                          if re.match(r"\s*\.end method\b", lines[end]):
+                              break
+                          end += 1
+
+                      for j in range(i + 1, end):
+                          match = call_re.search(lines[j])
+                          if not match:
+                              continue
+
+                          registers = (
+                              match.group(1) or match.group(2)
+                          )
+                          registers = [
+                              r.strip()
+                              for r in registers.split(",")
+                          ]
+
+                          # addRequestProperty(receiver, name, value)
+                          if len(registers) != 3:
+                              errors.append(
+                                  f"Unexpected register count: {path}:{j + 1}"
+                              )
+                              break
+
+                          value_register = registers[2]
+
+                          # Avoid inserting the same patch twice.
+                          if (
+                              j > 0
+                              and re.search(
+                                  rf'const-string(?:/jumbo)?\s+'
+                                  rf'{re.escape(value_register)},\s*'
+                                  rf'"{re.escape(target)}"',
+                                  lines[j - 1]
+                              )
+                          ):
+                              changed = True
+                              break
+
+                          indent = re.match(r"\s*", lines[j]).group(0)
+
+                          lines.insert(
+                              j,
+                              f'{indent}const-string '
+                              f'{value_register}, "{target}"\n'
+                          )
+
+                          changed = True
+                          patched_files.append(path)
+                          break
+
+                      if changed:
+                          break
+
+                  if changed and path in patched_files:
+                      with open(path, "w", encoding="utf-8") as f:
+                          f.writelines(lines)
+
+          if errors:
+              sys.exit("\n".join(errors))
+
+          if not patched_files:
+              sys.exit(
+                  "Method 2 failed: X-Android-Cert header call not found"
+              )
+
+          print("Method 2 applied:")
+          for path in patched_files:
+              print(f"  {path}")
+          PY
+
+      - name: Rebuild APK
+        run: |
+          mkdir -p output
+          java -jar apktool.jar b work -o output/unsigned.apk
+
+      - name: Prepare signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_B64"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > signing.jks
+          test -s signing.jks
+
+      - name: Align and sign APK
+        env:
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          zipalign -v -P 16 -f 4 \
+            output/unsigned.apk output/aligned.apk
+
+          apksigner sign \
+            --ks signing.jks \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:STORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD \
+            --out output/${{ inputs.artifact_name }}.apk \
+            output/aligned.apk
+
+          apksigner verify --verbose output/${{ inputs.artifact_name }}.apk
+
+          rm -f signing.jks
+
+      - name: Upload patched APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: patched-apk
+          archive: false
+          path: output/${{ inputs.artifact_name }}.apk
+          if-no-files-found: error
+          retention-days: 7
+          
