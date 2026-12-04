@@ -183,7 +183,7 @@ jobs:
 
           updated, count = re.subn(
               pattern,
-              lambda m: m.group(1) + "'" + version + "'",
+              lambda m: m.group(1) + version,
               content,
               count=1
           )
