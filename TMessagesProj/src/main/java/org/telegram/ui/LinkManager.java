@@ -1388,10 +1388,11 @@ public class LinkManager {
         final BaseFragment fragment = LaunchActivity.getSafeLastFragment();
         if (fragment == null || fragment.getContext() == null) return true;
 
+        final android.content.Context inu_context = fragment.getContext();
         init();
         final TLGen_User[] manager = new TLGen_User[] { null /* MessagesController.getInstance(currentAccount).getUser(managerUsername) */ };
         final Runnable open = () -> {
-            CreateBotAlert.show(fragment.getContext(), currentAccount, manager[0], peer_type, true, newBot -> {
+            CreateBotAlert.show(inu_context, currentAccount, manager[0], peer_type, true, newBot -> {
                 done();
                 if (newBot == null) {
                     return;
