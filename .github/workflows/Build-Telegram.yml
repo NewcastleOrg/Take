@@ -683,6 +683,22 @@ jobs:
           echo "APK is signed with the expected release.keystore."
 
       # ============================================================
+      # UPLOAD R8 MAPPING FILES
+      # ============================================================
+
+      - name: Upload R8 mapping files
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: telegram-r8-mapping
+          path: |
+            ${{ steps.build.outputs.module }}/build/outputs/mapping/**/mapping.txt
+            ${{ steps.build.outputs.module }}/build/outputs/mapping/**/seeds.txt
+            ${{ steps.build.outputs.module }}/build/outputs/mapping/**/usage.txt
+          if-no-files-found: warn
+          archive: false
+
+      # ============================================================
       # UPLOAD APK
       # ============================================================
 
