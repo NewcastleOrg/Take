@@ -696,7 +696,7 @@ jobs:
             ${{ steps.build.outputs.module }}/build/outputs/mapping/**/seeds.txt
             ${{ steps.build.outputs.module }}/build/outputs/mapping/**/usage.txt
           if-no-files-found: warn
-          archive: false
+          archive: true
 
       # ============================================================
       # UPLOAD APK
