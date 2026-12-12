@@ -389,6 +389,8 @@ import me.vkryl.android.animator.FactorAnimator;
 import me.vkryl.core.BitwiseUtils;
 import me.vkryl.core.reference.ReferenceList;
 
+import aex.tgmod.PhotoClipboard;
+
 @SuppressWarnings("unchecked")
 public class ChatActivity extends BaseFragment implements
         NotificationCenter.NotificationCenterDelegate,
@@ -1715,6 +1717,8 @@ public class ChatActivity extends BaseFragment implements
     private final static int attach_photo = 0;
     private final static int attach_gallery = 1;
     private final static int attach_video = 2;
+    
+    private final static int OPTION_COPY_PHOTO = 1050;
 
 
     private final static int view_as_topics = 59;
@@ -35218,6 +35222,10 @@ public class ChatActivity extends BaseFragment implements
                 undoView.showWithAction(0, UndoView.ACTION_MESSAGE_COPIED, null);
                 break;
             }
+            case OPTION_COPY_PHOTO: {
+                PhotoClipboard.copy(PhotoClipboard.getFile(selectedObject), selectedObject.isSticker(), BulletinFactory.of(this));
+                break;
+            }
             case OPTION_SAVE_TO_GALLERY: {
                 if (Build.VERSION.SDK_INT >= 23 && (Build.VERSION.SDK_INT <= 28 || BuildVars.NO_SCOPED_STORAGE) && getParentActivity().checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
                     getParentActivity().requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 4);
@@ -47581,6 +47589,11 @@ public class ChatActivity extends BaseFragment implements
                     options.add(OPTION_COPY);
                     icons.add(R.drawable.msg_copy);
                 }
+                if (!noforwardsOrPaidMedia && PhotoClipboard.canCopy(selectedObject)) {
+                    items.add(getString(selectedObject.isSticker() ? R.string.CopySticker : R.string.CopyPhoto));
+                    options.add(OPTION_COPY_PHOTO);
+                    icons.add(R.drawable.msg_copy_photo);
+                }
                 if (!isThreadChat() && chatMode != MODE_SCHEDULED && currentChat != null && primaryMessage != null && (currentChat.has_link || primaryMessage.hasReplies()) && currentChat.megagroup && primaryMessage.canViewThread()) {
                     if (primaryMessage.hasReplies()) {
                         items.add(LocaleController.formatPluralString("ViewReplies", primaryMessage.getRepliesCount()));
@@ -47914,6 +47927,11 @@ public class ChatActivity extends BaseFragment implements
                     items.add(LocaleController.getString(R.string.Copy));
                     options.add(OPTION_COPY);
                     icons.add(R.drawable.msg_copy);
+                }
+                if (!noforwardsOrPaidMedia && PhotoClipboard.canCopy(selectedObject)) {
+                    items.add(getString(selectedObject.isSticker() ? R.string.CopySticker : R.string.CopyPhoto));
+                    options.add(OPTION_COPY_PHOTO);
+                    icons.add(R.drawable.msg_copy_photo);
                 }
                 if (!isThreadChat() && chatMode != MODE_SCHEDULED && currentChat != null && primaryMessage != null && (currentChat.has_link || primaryMessage.hasReplies()) && currentChat.megagroup && primaryMessage.canViewThread()) {
                     if (primaryMessage.hasReplies()) {
