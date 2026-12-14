@@ -7103,7 +7103,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
      * Some encoders(e.g. OMX.Exynos) can forcibly raise bitrate during encoder initialization.
      */
     public static int extractRealEncoderBitrate(int width, int height, int bitrate, boolean tryHevc) {
-        String cacheKey = width + "" + height + "" + bitrate;
+        String cacheKey = width + "" + height + "" + bitrate + tryHevc;
         Integer cachedBitrate = cachedEncoderBitrates.get(cacheKey);
         if (cachedBitrate != null) return cachedBitrate;
         try {

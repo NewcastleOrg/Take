@@ -11305,6 +11305,12 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                 if (videoEditedInfo.resultWidth != videoEditedInfo.originalWidth) {
                                     originalPath += "_" + videoEditedInfo.resultWidth;
                                 }
+                                if (videoEditedInfo.inu_originalQuality) {
+                                    originalPath += "_oq";
+                                    if (!videoEditedInfo.needConvert()) {
+                                        originalPath += "_source";
+                                    }
+                                }
                                 startTime = videoEditedInfo.startTime >= 0 ? videoEditedInfo.startTime : 0;
                             }
                             TLRPC.TL_document document = null;
@@ -12150,6 +12156,12 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         originalPath += videoEditedInfo.estimatedDuration + "_" + videoEditedInfo.startTime + "_" + videoEditedInfo.endTime + (videoEditedInfo.muted ? "_m" : "");
                         if (videoEditedInfo.resultWidth != videoEditedInfo.originalWidth) {
                             originalPath += "_" + videoEditedInfo.resultWidth;
+                        }
+                        if (videoEditedInfo.inu_originalQuality) {
+                            originalPath += "_oq";
+                            if (!videoEditedInfo.needConvert()) {
+                                originalPath += "_source";
+                            }
                         }
                     }
                     startTime = videoEditedInfo.startTime >= 0 ? videoEditedInfo.startTime : 0;

@@ -6281,6 +6281,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         containerView.addView(qualityPicker, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.BOTTOM | Gravity.LEFT));
         qualityPicker.cancelButton.setOnClickListener(view -> {
             selectedCompression = previousCompression;
+            inu_originalQualitySelected = inu_previousOriginalQualitySelected;
             didChangedCompressionLevel(false);
             showQualityView(false);
             requestVideoPreview(2);
@@ -6314,6 +6315,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         qualityChooseView.setVisibility(View.INVISIBLE);
         qualityChooseView.setBackgroundColor(0x7f000000);
         containerView.addView(qualityChooseView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 70, Gravity.LEFT | Gravity.BOTTOM, 0, 0, 0, 48));
+        desu.inugram.helpers.media.OriginalVideoQualityHelper.createRow(this, qualityChooseView, resourcesProvider);
 
         Paint pickerBackgroundPaint = new Paint();
         pickerBackgroundPaint.setColor(0x7f000000);
@@ -7750,11 +7752,12 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         compressItem.setBackground(Theme.createInsetRoundRectDrawable(0x10FFFFFF, dp(22), dp(4), dp(6)));
 
         selectedCompression = selectCompression();
+        if (inu_originalVideoQualityAvailable() && desu.inugram.helpers.media.OriginalVideoQualityHelper.loadPref()) compressItem.inu_setOriginalState(); else
         compressItem.setState(videoConvertSupported && compressionsCount > 1, muteVideo, Math.min(resultWidth, resultHeight));
         compressItem.setContentDescription(getString("AccDescrVideoQuality", R.string.AccDescrVideoQuality));
         itemsLayout.addView(compressItem, LayoutHelper.createLinear(48, 48));
         compressItem.setOnClickListener(v -> {
-            if (isCaptionOpen() || muteVideo) {
+            if (isCaptionOpen() || muteVideo && !inu_isOriginalVideoQuality()) {
                 return;
             }
             if (currentIndex >= 0 && currentIndex < imagesArrLocals.size()) {
@@ -9915,6 +9918,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         videoEditedInfo.start = videoCutStart;
         videoEditedInfo.end = videoCutEnd;
         videoEditedInfo.compressQuality = selectedCompression;
+        videoEditedInfo.inu_originalQuality = inu_isOriginalVideoQuality();
+        videoEditedInfo.inu_preferHevc = inu_encodesToHevc();
         videoEditedInfo.rotationValue = rotationValue;
         videoEditedInfo.originalWidth = originalWidth;
         videoEditedInfo.originalHeight = originalHeight;
@@ -15076,6 +15081,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     float start = 0.0f;
                     float end = 1.0f;
                     int compressQuality = -1;
+                    boolean originalQuality = false;
                     String coverPath = null;
                     TLRPC.Photo coverPhoto = null;
                     Object coverPhotoObject = null;
@@ -15086,13 +15092,14 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                             start = photoEntry.editedInfo.start;
                             end = photoEntry.editedInfo.end;
                             compressQuality = photoEntry.editedInfo.compressQuality;
+                            originalQuality = photoEntry.editedInfo.inu_originalQuality;
                             coverPath = photoEntry.coverPath;
                         }
                         coverPhoto = photoEntry.coverPhoto;
                         coverPhotoObject = photoEntry.coverPhotoParentObject;
                     }
                     if (sendPhotoType != SELECT_TYPE_NO_SELECT) {
-                        processOpenVideo(currentPathObject, livePhotoVideoOffset, isMuted, start, end, compressQuality, livePhotoTimestampUs);
+                        processOpenVideo(currentPathObject, livePhotoVideoOffset, isMuted, start, end, compressQuality, originalQuality, livePhotoTimestampUs);
                         if (isDocumentsPicker) {
                             showVideoTimeline(false, animated);
                             videoAvatarTooltip.setVisibility(View.GONE);
@@ -15166,6 +15173,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         animateCaption = false;
                     }
                     isCurrentVideo = false;
+                    cropItem.setEnabled(true);
+                    cropItem.setAlpha(1f);
                     if (object instanceof MediaController.PhotoEntry && !((MediaController.PhotoEntry) object).isVideo) {
                         final MediaController.PhotoEntry entry = (MediaController.PhotoEntry) object;
                         if (!entry.isVideo && sendPhotoType != SELECT_TYPE_STICKER && sendPhotoType != SELECT_TYPE_QR && (currentIndex == index ? getCurrentVideoEditedInfo() : entry.editedInfo) == null) {
@@ -21211,6 +21220,20 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private volatile int selectedCompression;
     private volatile int compressionsCount = -1;
     private int previousCompression;
+    public boolean inu_originalQualitySelected;
+    private boolean inu_previousOriginalQualitySelected;
+
+    public boolean inu_originalVideoQualityAvailable() {
+        return sendPhotoType != SELECT_TYPE_AVATAR && !centerImageIsLivePhoto;
+    }
+
+    private boolean inu_isOriginalVideoQuality() {
+        return inu_originalQualitySelected && inu_originalVideoQualityAvailable();
+    }
+
+    private boolean inu_encodesToHevc() {
+        return inu_isOriginalVideoQuality() && desu.inugram.helpers.media.OriginalVideoQualityHelper.isHevc(inu_videoCodecMime);
+    }
 
     private int rotationValue;
     private volatile int originalWidth;
@@ -21223,6 +21246,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private int videoFramerate;
     private volatile boolean videoConvertSupported;
     private volatile boolean isH264Video;
+    private volatile String inu_videoCodecMime;
     private long startTime;
     private long endTime;
     private float videoCutStart;
@@ -21404,7 +21428,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     actionBarContainer.setSubtitle(getString("SoundMuted", R.string.SoundMuted));
                 }
                 muteDrawable.setMuted(true, true);
-                if (compressItem.getTag() != null) {
+                if (compressItem.getTag() != null && !inu_isOriginalVideoQuality()) {
                     compressItem.setAlpha(0.5f);
                     compressItem.setEnabled(false);
                 }
@@ -21431,11 +21455,12 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
     }
 
-    private void didChangedCompressionLevel(boolean request) {
+    public void didChangedCompressionLevel(boolean request) {
         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
         SharedPreferences.Editor editor = preferences.edit();
         editor.putInt(String.format("compress_video_%d", compressionsCount), selectedCompression);
         editor.commit();
+        desu.inugram.helpers.media.OriginalVideoQualityHelper.savePref(inu_originalQualitySelected);
         updateWidthHeightBitrateForCompression();
         updateVideoInfo();
         if (request) {
@@ -21459,7 +21484,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 ? (editState.croppedMediaEntities != null && !editState.croppedMediaEntities.isEmpty() ? editState.croppedMediaEntities : null)
                 : (editState.mediaEntities != null && !editState.mediaEntities.isEmpty() ? editState.mediaEntities : null);
         Object paintPath = editState.croppedPaintPath != null ? editState.croppedPaintPath : editState.paintPath;
-        return !isH264Video || videoCutStart != 0 || rotationValue != 0 || resultWidth != originalWidth || resultHeight != originalHeight
+        return !isH264Video && !inu_isOriginalVideoQuality() || videoCutStart != 0 || rotationValue != 0 || resultWidth != originalWidth || resultHeight != originalHeight
                 || editState.cropState != null || mediaEntities != null || paintPath != null || editState.savedFilterState != null || sendPhotoType == SELECT_TYPE_AVATAR;
     }
 
@@ -21472,6 +21497,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             return;
         }
         if (!centerImageIsLivePhoto) {
+            if (inu_isOriginalVideoQuality()) compressItem.inu_setOriginalState(); else
             compressItem.setState(videoConvertSupported && compressionsCount > 1, muteVideo, Math.min(resultWidth, resultHeight));
         }
         itemsLayout.requestLayout();
@@ -21484,7 +21510,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         int height = rotationValue == 90 || rotationValue == 270 ? resultWidth : resultHeight;
 
         boolean needEncoding = needEncoding();
-        if (muteVideo) {
+        if (muteVideo && inu_isOriginalVideoQuality()) {
+            calculateEstimatedVideoSize(false, true);
+        } else if (muteVideo) {
             int bitrate;
             if (sendPhotoType == SELECT_TYPE_AVATAR) {
                 if (estimatedDuration <= 2000) {
@@ -21523,7 +21551,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
     }
 
-    private void requestVideoPreview(int request) {
+    public void requestVideoPreview(int request) {
         if (videoPreviewMessageObject != null) {
             MediaController.getInstance().cancelVideoConvert(videoPreviewMessageObject);
         }
@@ -21602,7 +21630,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     private Size calculateResultVideoSize() {
-        if (compressionsCount == 1) {
+        if (compressionsCount == 1 || inu_isOriginalVideoQuality()) {
             return new Size(originalWidth, originalHeight);
         }
         float maxSize;
@@ -21642,10 +21670,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (bitrate != 0 && sendPhotoType != SELECT_TYPE_AVATAR) {
             Size resultSize = calculateResultVideoSize();
             if (resultSize.getWidth() == originalWidth && resultSize.getHeight() == originalHeight) {
-                MediaController.extractRealEncoderBitrate(resultSize.getWidth(), resultSize.getHeight(), originalBitrate, false);
+                MediaController.extractRealEncoderBitrate(resultSize.getWidth(), resultSize.getHeight(), originalBitrate, inu_encodesToHevc());
             } else {
                 int targetBitrate = MediaController.makeVideoBitrate(originalHeight, originalWidth, originalBitrate, resultSize.getHeight(), resultSize.getWidth());
-                MediaController.extractRealEncoderBitrate(resultSize.getWidth(), resultSize.getHeight(), targetBitrate, false);
+                MediaController.extractRealEncoderBitrate(resultSize.getWidth(), resultSize.getHeight(), targetBitrate, inu_encodesToHevc());
             }
         }
     }
@@ -21675,10 +21703,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 encoderBitrate = bitrate;
             } else if (resultWidth == originalWidth && resultHeight == originalHeight) {
                 bitrate = originalBitrate;
-                encoderBitrate = MediaController.extractRealEncoderBitrate(resultWidth, resultHeight, bitrate, false);
+                encoderBitrate = MediaController.extractRealEncoderBitrate(resultWidth, resultHeight, bitrate, inu_encodesToHevc());
             } else {
                 bitrate = MediaController.makeVideoBitrate(originalHeight, originalWidth, originalBitrate, resultHeight, resultWidth);
-                encoderBitrate = MediaController.extractRealEncoderBitrate(resultWidth, resultHeight, bitrate, false);
+                encoderBitrate = MediaController.extractRealEncoderBitrate(resultWidth, resultHeight, bitrate, inu_encodesToHevc());
             }
             videoFramesSize = (long) (encoderBitrate / 8 * videoDuration / 1000);
         }
@@ -21691,6 +21719,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
         if (show) {
             previousCompression = selectedCompression;
+            inu_previousOriginalQualitySelected = inu_originalQualitySelected;
         }
         if (qualityChooseViewAnimation != null) {
             qualityChooseViewAnimation.cancel();
@@ -21806,7 +21835,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         return new ByteArrayInputStream(output, 0, outPos);
     }
 
-    private void processOpenVideo(final String videoPath, long videoPathOffset, boolean muted, float start, float end, final int compressQuality, long livePhotoTimestampUs) {
+    private void processOpenVideo(final String videoPath, long videoPathOffset, boolean muted, float start, float end, final int compressQuality, final boolean originalQuality, long livePhotoTimestampUs) {
         if (currentLoadingVideoRunnable != null) {
             Utilities.globalQueue.cancelRunnable(currentLoadingVideoRunnable);
             currentLoadingVideoRunnable = null;
@@ -21814,6 +21843,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         videoTimelineView.setVideoPath(videoPath, videoPathOffset, start, end, livePhotoTimestampUs);
         videoPreviewMessageObject = null;
         muteVideo = muted || sendPhotoType == SELECT_TYPE_AVATAR;
+        inu_originalQualitySelected = originalQuality || compressQuality == -1 && desu.inugram.helpers.media.OriginalVideoQualityHelper.loadPref();
+        if (!centerImageIsLivePhoto && inu_isOriginalVideoQuality()) compressItem.inu_setOriginalState();
 
         compressionsCount = -1;
         rotationValue = 0;
@@ -21840,6 +21871,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     resultHeight = originalHeight = params[AnimatedFileInfo.PARAM_NUM_HEIGHT];
                     updateCompressionsCount(originalWidth, originalHeight);
                     selectedCompression = compressQuality == -1 ? selectCompression() : compressQuality;
+                    inu_videoCodecMime = desu.inugram.helpers.media.OriginalVideoQualityHelper.getVideoCodecMime(videoPath);
                     prepareRealEncoderBitrate();
                     isH264Video = MediaController.isH264Video(videoPath);
                 }
@@ -21867,6 +21899,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         }
 
                         if (!centerImageIsLivePhoto) {
+                            if (inu_isOriginalVideoQuality()) compressItem.inu_setOriginalState(); else
                             compressItem.setState(compressionsCount > 1, muteVideo, Math.min(resultWidth, resultHeight));
                         }
                         if (BuildVars.LOGS_ENABLED) {
@@ -21881,6 +21914,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     }
 
                     updateVideoInfo();
+                    cropItem.setEnabled(videoConvertSupported);
+                    cropItem.setAlpha(videoConvertSupported ? 1f : 0.5f);
                     updateMuteButton();
                 });
             }
