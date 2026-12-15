@@ -170,7 +170,7 @@ public class MediaCodecVideoConvertor {
                     }
 
                     if (encoder == null) {
-                        encoder = createEncoderForMimeType(resultWidth, resultHeight, 30);
+                        encoder = createEncoderForMimeType(resultWidth, resultHeight, 30, bitrate);
                     }
 
                     MediaFormat outputFormat = MediaFormat.createVideoFormat(outputMimeType, resultWidth, resultHeight);
@@ -463,7 +463,7 @@ public class MediaCodecVideoConvertor {
                             }
 
                             if (encoder == null) {
-                                encoder = createEncoderForMimeType(w, h, framerate);
+                                encoder = createEncoderForMimeType(w, h, framerate, bitrate);
                             }
 
                             if (BuildVars.LOGS_ENABLED) {
@@ -1027,50 +1027,129 @@ public class MediaCodecVideoConvertor {
         }
     }
 
-    private MediaCodec createEncoderForMimeType(int width, int height, int framerate) throws IOException {
-        MediaCodec encoder = null;//MediaCodec.createEncoderByType(outputMimeType);
-        if (outputMimeType.equals("video/hevc") && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+    private MediaCodec createEncoderForMimeType(int width, int height, int framerate, int bitrate) throws IOException {
+        MediaCodec encoder = null;
+
+        if (outputMimeType.equals("video/hevc") && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             String encoderName = inu_preferHevc
                     ? desu.inugram.helpers.media.OriginalVideoQualityHelper.findHevcEncoderName(width, height, framerate)
                     : SharedConfig.findGoodHevcEncoder();
+
             if (encoderName != null) {
-                encoder = MediaCodec.createByCodecName(encoderName);
+                try {
+                    encoder = MediaCodec.createByCodecName(encoderName);
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
             }
         }
+
         if (encoder == null) {
             if (outputMimeType.equals("video/hevc")) {
                 outputMimeType = "video/avc";
             }
-            encoder = MediaCodec.createEncoderByType(outputMimeType);
+
+            if (outputMimeType.equals("video/avc")
+                    && Math.max(width, height) > 1920) {
+                encoder = createAvcEncoderForHighResolution(width, height, framerate, bitrate);
+            }
+
+            if (encoder == null) {
+                encoder = MediaCodec.createEncoderByType(outputMimeType);
+            }
         }
-//        if (encoder != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && "c2.qti.avc.encoder".equals(encoder.getName())) {
-//            FileLog.d("searching another encoder to replace c2.qti.avc.encoder");
-//            MediaCodecInfo[] infos = new MediaCodecList(MediaCodecList.ALL_CODECS).getCodecInfos();
-//            for (MediaCodecInfo codecInfo : infos) {
-//                if (codecInfo != null && codecInfo.isEncoder() && !"c2.qti.avc.encoder".equals(codecInfo.getName())) {
-//                    String[] types = codecInfo.getSupportedTypes();
-//                    boolean found = false;
-//                    for (int i = 0; i < types.length; ++i) {
-//                        if (types[i] != null && types[i].startsWith(outputMimeType)) {
-//                            found = true;
-//                            break;
-//                        }
-//                    }
-//                    if (found) {
-//                        FileLog.d("blacklisting c2.qti.avc.encoder, replacing it with " + codecInfo.getName());
-//                        encoder.release();
-//                        encoder = MediaCodec.createByCodecName(codecInfo.getName());
-//                        break;
-//                    }
-//                }
-//            }
-//        }
-        if (encoder == null && outputMimeType.equals("video/hevc")) {
-            outputMimeType = "video/avc";
-            encoder = MediaCodec.createEncoderByType(outputMimeType);
-        }
+
         return encoder;
     }
+
+    private MediaCodec createAvcEncoderForHighResolution(
+            int width,
+            int height,
+            int framerate,
+            int bitrate
+    ) {
+        final String mimeType = "video/avc";
+
+        MediaCodecInfo[] codecInfos =
+                new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos();
+
+        for (MediaCodecInfo info : codecInfos) {
+            if (!info.isEncoder()) {
+                continue;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !info.isHardwareAccelerated()) {
+                continue;
+            }
+            boolean supportsAvc = false;
+
+            for (String type : info.getSupportedTypes()) {
+                if (mimeType.equalsIgnoreCase(type)) {
+                    supportsAvc = true;
+                    break;
+                }
+            }
+
+            if (!supportsAvc) {
+                continue;
+            }
+
+            try {
+                MediaCodecInfo.CodecCapabilities capabilities =
+                        info.getCapabilitiesForType(mimeType);
+
+                boolean supportsSurface = false;
+
+                for (int colorFormat : capabilities.colorFormats) {
+                    if (colorFormat == MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface) {
+                        supportsSurface = true;
+                        break;
+                    }
+                }
+
+                if (!supportsSurface) {
+                    continue;
+                }
+
+                MediaCodecInfo.VideoCapabilities videoCapabilities =
+                        capabilities.getVideoCapabilities();
+
+                if (videoCapabilities == null) {
+                    continue;
+                }
+
+                int widthAlignment = videoCapabilities.getWidthAlignment();
+                int heightAlignment = videoCapabilities.getHeightAlignment();
+
+                if (width % widthAlignment != 0
+                        || height % heightAlignment != 0) {
+                    continue;
+                }
+
+                if (!videoCapabilities.areSizeAndRateSupported(width, height, framerate)) {
+                    continue;
+                }
+
+                if (!videoCapabilities.getBitrateRange().contains(bitrate)) {
+                    continue;
+                }
+
+                MediaCodec encoder = MediaCodec.createByCodecName(info.getName());
+
+                FileLog.d("Selected hardware AVC encoder: "
+                        + info.getName()
+                        + " resolution=" + width + "x" + height
+                        + " fps=" + framerate
+                        + " bitrate=" + bitrate);
+
+                return encoder;
+
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
+
+        return null;
+    }    
 
     public static void cutOfNalData(String outputMimeType, ByteBuffer encodedData, MediaCodec.BufferInfo info) {
         int maxNalCount = 1;
