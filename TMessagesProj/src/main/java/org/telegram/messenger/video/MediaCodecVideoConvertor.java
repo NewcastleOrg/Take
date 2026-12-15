@@ -1032,7 +1032,7 @@ public class MediaCodecVideoConvertor {
 
         if (outputMimeType.equals("video/hevc") && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             String encoderName = inu_preferHevc
-                    ? desu.inugram.helpers.media.OriginalVideoQualityHelper.findHevcEncoderName(width, height, framerate)
+                    ? desu.inugram.helpers.media.OriginalVideoQualityHelper.findHevcEncoderName(width, height, framerate, bitrate)
                     : SharedConfig.findGoodHevcEncoder();
 
             if (encoderName != null) {
