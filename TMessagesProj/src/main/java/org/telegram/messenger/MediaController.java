@@ -7106,30 +7106,54 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         String cacheKey = width + "" + height + "" + bitrate + tryHevc;
         Integer cachedBitrate = cachedEncoderBitrates.get(cacheKey);
         if (cachedBitrate != null) return cachedBitrate;
+        MediaCodec encoder = null;
         try {
-            MediaCodec encoder = null;
+            String mimeType;
             if (tryHevc) {
                 try {
                     encoder = MediaCodec.createEncoderByType("video/hevc");
-                } catch (Exception ignore) {}
+                } catch (Exception ignore) {
+                    encoder = null;
+                }
             }
-            if (encoder == null) {
-                encoder = MediaCodec.createEncoderByType(MediaController.VIDEO_MIME_TYPE);
+
+            if (encoder != null) {
+                mimeType = "video/hevc";
+            } else {
+                mimeType = MediaController.VIDEO_MIME_TYPE;
+                encoder = MediaCodec.createEncoderByType(mimeType);
             }
-            MediaFormat outputFormat = MediaFormat.createVideoFormat(MediaController.VIDEO_MIME_TYPE, width, height);
-            outputFormat.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
-            outputFormat.setInteger("max-bitrate", bitrate);
+
+            MediaFormat outputFormat = MediaFormat.createVideoFormat(
+                    mimeType, width, height
+            );
+            outputFormat.setInteger(
+                    MediaFormat.KEY_COLOR_FORMAT,
+                    MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface
+            );
             outputFormat.setInteger(MediaFormat.KEY_BIT_RATE, bitrate);
             outputFormat.setInteger(MediaFormat.KEY_FRAME_RATE, 30);
             outputFormat.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
-            encoder.configure(outputFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
-            int encoderBitrate = (int) (encoder.getOutputFormat().getInteger(MediaFormat.KEY_BIT_RATE));
+            encoder.configure(outputFormat, null, null,
+                    MediaCodec.CONFIGURE_FLAG_ENCODE);
+
+            int encoderBitrate = encoder.getOutputFormat()
+                    .getInteger(MediaFormat.KEY_BIT_RATE);
+
             cachedEncoderBitrates.put(cacheKey, encoderBitrate);
-            encoder.release();
             return encoderBitrate;
         } catch (Exception e) {
-            return bitrate;
-        }
+                FileLog.e(e);
+                return bitrate;
+            } finally {
+                if (encoder != null) {
+                    try {
+                        encoder.release();
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                }
+            }
     }
 
     private static int getVideoBitrateWithFactor(float f) {
