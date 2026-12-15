@@ -21232,7 +21232,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     private boolean inu_encodesToHevc() {
-        return inu_isOriginalVideoQuality() && desu.inugram.helpers.media.OriginalVideoQualityHelper.isHevc(inu_videoCodecMime);
+        return desu.inugram.helpers.media.OriginalVideoQualityHelper.isHevc(inu_videoCodecMime);
     }
 
     private int rotationValue;
