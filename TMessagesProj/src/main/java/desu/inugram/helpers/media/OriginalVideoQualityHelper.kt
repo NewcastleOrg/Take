@@ -165,21 +165,70 @@ object OriginalVideoQualityHelper {
      * broken encoder there means a broken story). Re-encoding at original quality does
      * fall back to avc, so any hardware encoder that reports the target size/rate will do.
      */
+    
+    /**
+     * Finds a hardware HEVC encoder supporting the requested resolution,
+     * frame rate, bitrate and Surface input.
+     */
     @JvmStatic
-    fun findHevcEncoderName(width: Int, height: Int, framerate: Int): String? {
+    fun findHevcEncoderName(
+        width: Int,
+        height: Int,
+        framerate: Int,
+        bitrate: Int
+    ): String? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+
         for (info in MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos) {
             if (!info.isEncoder || !info.isHardwareAccelerated) continue
-            if (info.supportedTypes.none { it.equals(HEVC_MIME, ignoreCase = true) }) continue
-            val capabilities = try {
-                info.getCapabilitiesForType(HEVC_MIME).videoCapabilities
+
+            if (info.supportedTypes.none {
+                    it.equals(HEVC_MIME, ignoreCase = true)
+                }) {
+                continue
+            }
+
+            try {
+                val codecCapabilities = info.getCapabilitiesForType(HEVC_MIME)
+
+                val supportsSurface = codecCapabilities.colorFormats.any {
+                    it == MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface
+                }
+
+                if (!supportsSurface) continue
+
+                val videoCapabilities = codecCapabilities.videoCapabilities
+                    ?: continue
+
+                val widthAlignment = videoCapabilities.widthAlignment
+                val heightAlignment = videoCapabilities.heightAlignment
+
+                if (width % widthAlignment != 0 ||
+                    height % heightAlignment != 0
+                ) {
+                    continue
+                }
+
+                if (!videoCapabilities.areSizeAndRateSupported(
+                        width,
+                        height,
+                        framerate.toDouble()
+                    )
+                ) {
+                    continue
+                }
+
+                if (!videoCapabilities.bitrateRange.contains(bitrate)) {
+                    continue
+                }
+
+                return info.name
+
             } catch (e: Exception) {
                 continue
             }
-            if (capabilities.areSizeAndRateSupported(width, height, framerate.toDouble())) {
-                return info.name
-            }
         }
+
         return null
     }
 }
