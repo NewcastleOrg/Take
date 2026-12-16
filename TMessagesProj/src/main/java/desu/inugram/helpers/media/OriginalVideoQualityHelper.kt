@@ -1,5 +1,6 @@
 package desu.inugram.helpers.media
 
+import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.media.MediaExtractor
 import android.media.MediaFormat
