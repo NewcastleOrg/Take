@@ -841,25 +841,46 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
                 return;
             }
             if (position == showAdsRow) {
-                TLGen_UserFull userFull = getMessagesController().getUserFull(getUserConfig().getClientUserId());
-                if (userFull == null) return;
-
                 TextCell cell = (TextCell) view;
                 cell.setChecked(!cell.isChecked());
-                userFull.sponsored_enabled = cell.isChecked();
+                boolean enabled = cell.isChecked();
 
-                TLMethod_account_toggleSponsoredMessages req = new TLMethod_account_toggleSponsoredMessages();
-                req.enabled = userFull.sponsored_enabled;
-                getConnectionsManager().sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
-                    if (err != null) {
-                        BulletinFactory.showError(err);
-                    } else if (!TLGen_Bool.boolTrue.is(res)) {
-                        BulletinFactory.of(PremiumPreviewFragment.this).createErrorBulletin(getString(R.string.UnknownError)).show();
-                    }
-                }));
+                if (!getUserConfig().isPremium()) {
+                    getUserConfig()
+                            .getPreferences()
+                            .edit()
+                            .putBoolean("custom_sponsored_disabled", !enabled)
+                            .apply();
+                } else {
+                    TLGen_UserFull userFull = getMessagesController().getUserFull(getUserConfig().getClientUserId());
+                    if (userFull == null) return;
 
-                getMessagesStorage().updateUserInfo(userFull, false);
-                return;
+                    boolean previousEnabled = userFull.sponsored_enabled;
+                    userFull.sponsored_enabled = enabled;
+
+                    TLMethod_account_toggleSponsoredMessages req = new TLMethod_account_toggleSponsoredMessages();
+                    req.enabled = enabled;
+                    getConnectionsManager().sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
+                        if (err != null || !TLGen_Bool.boolTrue.is(res)) {
+                            userFull.sponsored_enabled = previousEnabled;
+
+                            if (err != null) {
+                                BulletinFactory.showError(err);
+                            } else {
+                                BulletinFactory.of(PremiumPreviewFragment.this)
+                                        .createErrorBulletin(getString(R.string.UnknownError))
+                                        .show();
+                            }
+
+                            if (listView != null) {
+                                listView.getAdapter().notifyItemChanged(showAdsRow);
+                            }
+                        }
+
+                        getMessagesStorage().updateUserInfo(userFull, false);
+                    }));
+                    return;
+                }
             }
             if (view instanceof PremiumFeatureCell) {
                 PremiumFeatureCell cell = (PremiumFeatureCell) view;
@@ -1692,8 +1713,16 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
             } else if (position == showAdsHeaderRow) {
                 ((HeaderCell) holder.itemView).setText(getString(R.string.ShowAdsTitle));
             } else if (position == showAdsRow) {
-                TLGen_UserFull userFull = getMessagesController().getUserFull(getUserConfig().getClientUserId());
-                ((TextCell) holder.itemView).setTextAndCheck(getString(R.string.ShowAds), userFull == null || userFull.sponsored_enabled, false);
+                boolean adsEnabled;
+                if (!getUserConfig().isPremium()) {
+                    adsEnabled = !getUserConfig()
+                            .getPreferences()
+                            .getBoolean("custom_sponsored_disabled", true);
+                } else {
+                    TLGen_UserFull userFull = getMessagesController().getUserFull(getUserConfig().getClientUserId());
+                    adsEnabled = userFull == null || userFull.sponsored_enabled;
+                }
+                ((TextCell) holder.itemView).setTextAndCheck(getString(R.string.ShowAds), adsEnabled, false);
             }
         }
 
