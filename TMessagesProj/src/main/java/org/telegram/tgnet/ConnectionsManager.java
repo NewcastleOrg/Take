@@ -372,10 +372,16 @@ public class ConnectionsManager extends BaseController {
         });
         return requestToken;
     }
-
+    private static boolean isStoryViewRequest(TLMethod<?> object) {
+        return object instanceof TLMethod_stories_readStories ||
+                object instanceof TLMethod_stories_incrementStoryViews;
+    }
     private void sendRequestInternal(TLMethod<?> object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("send request " + object + " with token = " + requestToken);
+        }
+        if (isStoryViewRequest(object)) {
+            return;
         }
         try {
             NativeByteBuffer buffer = new NativeByteBuffer(object.getObjectSize());
