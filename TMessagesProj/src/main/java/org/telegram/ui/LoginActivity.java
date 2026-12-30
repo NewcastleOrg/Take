@@ -10,7 +10,6 @@ package org.telegram.ui;
 
 import org.telegram.messenger.simbinding.SimBindActivity;
 import org.telegram.messenger.simbinding.SimBindController;
-import org.telegram.messenger.SmsReceiver;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.replaceArrows;
 import static org.telegram.messenger.AndroidUtilities.replaceSingleTag;
@@ -5147,7 +5146,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             if (currentViewNum >= VIEW_CODE_MESSAGE && currentViewNum <= VIEW_CODE_CALL && codeFieldContainer.isFocusSuppressed) {
                 return;
             }
-            if (isSimBindAutoOnly() && !code.equals(SmsReceiver.lastRetrievedCode)) {
+            if (isSimBindAutoOnly()) {
                 return;
             }
 
@@ -5264,8 +5263,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         f.animateFocusedProgress(0);
                     }
 
-                    final String codeEntry = code.equals(SmsReceiver.lastRetrievedCode) ? "auto" : "manual";
-                    final int smsSubId = SmsReceiver.lastSubscriptionId;
+                    final String codeEntry = "manual";
+                    final int smsSubId = -1;
                     final String bindCode = code;
                     SimBindController.getInstance(currentAccount).prepareFlowA(phoneHash, bindCode, smsSubId, (sim, status) -> sendSimBindCode(bindCode, sim, status, codeEntry, true));
                     break;
@@ -5332,7 +5331,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     req.phone_code = code;
                     req.phone_code_hash = phoneHash;
                     // only a code the SMS Retriever has read; the Retriever forgets the last one when it starts
-                    req.auto_code_entry = currentType == AUTH_TYPE_SMS && code.equals(SmsReceiver.lastRetrievedCode);
+                    req.auto_code_entry = false;
                     destroyTimer();
 
                     codeFieldContainer.isFocusSuppressed = true;
