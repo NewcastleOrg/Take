@@ -29,6 +29,11 @@ on:
         required: false
         type: string
 
+      commit_range:
+        description: "Commit range: first SHA and last SHA separated by space"
+        required: false
+        type: string
+
       exclude_commits:
         description: "If true, commits are exclusions; all other source commits are selected"
         required: false
@@ -132,6 +137,7 @@ jobs:
           TARGET_BRANCH: ${{ inputs.target_branch }}
           SOURCE_BRANCH: ${{ inputs.source_branch }}
           COMMITS_INPUT: ${{ inputs.commits }}
+          COMMIT_RANGE: ${{ inputs.commit_range }}
           EXCLUDE_COMMITS: ${{ inputs.exclude_commits }}
           MAINLINE_PARENT: ${{ inputs.mainline_parent }}
           CONFLICT_RESOLUTION: ${{ inputs.conflict_resolution }}
@@ -294,8 +300,7 @@ jobs:
               ;;
 
             cherry-pick|squash|merge-selected)
-              if [[ -z "$SOURCE_BRANCH" &&
-                    -z "$COMMITS_INPUT" ]]; then
+              if [[ -z "$SOURCE_BRANCH" && -z "$COMMITS_INPUT" && -z "$COMMIT_RANGE" ]]; then
                 error "$STRATEGY requires source_branch or commits"
               fi
               ;;
@@ -528,6 +533,52 @@ jobs:
 
           SOURCE_COUNT=$(count_file "$TMP/source_history")
 
+          # ============================================================
+          # EXPAND COMMIT RANGE
+          # ============================================================
+
+          if [[ -n "$COMMIT_RANGE" ]]; then
+            [[ -n "$SOURCE_BRANCH" ]] ||
+              error "commit_range requires source_branch"
+
+            [[ "$EXCLUDE_COMMITS" != "true" ]] ||
+              error "commit_range cannot be used with exclude_commits=true"
+
+            read -r RANGE_FROM RANGE_TO EXTRA <<< "$COMMIT_RANGE"
+
+            [[ -n "$RANGE_FROM" && -n "$RANGE_TO" && -z "$EXTRA" ]] ||
+              error "commit_range must contain exactly two SHAs separated by space"
+
+            FROM_SHA=$(git rev-parse --verify "$RANGE_FROM^{commit}") ||
+              error "Invalid range start: $RANGE_FROM"
+
+            TO_SHA=$(git rev-parse --verify "$RANGE_TO^{commit}") ||
+              error "Invalid range end: $RANGE_TO"
+
+            FROM_LINE=$(grep -nFx "$FROM_SHA" "$TMP/source_history" | cut -d: -f1 || true)
+            TO_LINE=$(grep -nFx "$TO_SHA" "$TMP/source_history" | cut -d: -f1 || true)
+
+            [[ -n "$FROM_LINE" ]] ||
+              error "Range start is not in source history: $RANGE_FROM"
+
+            [[ -n "$TO_LINE" ]] ||
+              error "Range end is not in source history: $RANGE_TO"
+
+            (( FROM_LINE <= TO_LINE )) ||
+              error "Range start must precede range end"
+
+            sed -n "${FROM_LINE},${TO_LINE}p" \
+              "$TMP/source_history" >> "$TMP/input"
+
+            awk '!seen[$0]++' "$TMP/input" > "$TMP/input.unique"
+            mv "$TMP/input.unique" "$TMP/input"
+
+            echo "Commit range: $RANGE_FROM -> $RANGE_TO"
+            echo "Range commits: $((TO_LINE - FROM_LINE + 1))"
+          fi
+
+          INPUT_COUNT=$(count_file "$TMP/input")
+          
           # ============================================================
           # BUILD SELECTION
           # ============================================================
