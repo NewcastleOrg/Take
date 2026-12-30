@@ -646,17 +646,6 @@ public class FileRefController extends BaseController {
                     getConnectionsManager().sendRequest(req, (response, error) -> broadcastWaitersData(favStickersWaiter, response, error));
                 }
                 favStickersWaiter.add(new Waiter(locationKey, parentKey));
-            } else if ("update".equals(string)) {
-                TLMethod_help_getAppUpdate req = new TLMethod_help_getAppUpdate();
-                try {
-                    req.source = ApplicationLoader.applicationContext.getPackageManager().getInstallerPackageName(ApplicationLoader.applicationContext.getPackageName());
-                } catch (Exception ignore) {
-
-                }
-                if (req.source == null) {
-                    req.source = "";
-                }
-                getConnectionsManager().sendRequest(req, (response, error) -> onRequestComplete(locationKey, parentKey, response, error, true, false));
             } else if ("speech_model".equals(string)) {
                 // [DICTATION] a speech model (or the VAD) from messages.getTranscriptionModels: the list again, fresh references
                 TLMethod_messages_getTranscriptionModels req = new TLMethod_messages_getTranscriptionModels();
@@ -1269,40 +1258,6 @@ public class FileRefController extends BaseController {
                     }
                     bots.bots = newBotsList;
                     getMediaDataController().processLoadedMenuBots(bots, bots.hash, (int) (System.currentTimeMillis() / 1000), false);
-                }
-            } else if (response instanceof TLGen_help_AppUpdate_appUpdate) {
-                TLGen_help_AppUpdate_appUpdate appUpdate = (TLGen_help_AppUpdate_appUpdate) response;
-                try {
-                    SharedConfig.pendingAppUpdate = appUpdate;
-                    SharedConfig.saveConfig();
-                } catch (Exception e) {
-                    FileLog.e(e);
-                }
-                try {
-                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.appUpdateAvailable);
-                } catch (Exception e) {
-                    FileLog.e(e);
-                }
-                try {
-                    if (appUpdate.document != null) {
-                        result = appUpdate.document.file_reference;
-                        TLGen_InputFileLocation_inputDocumentFileLocation location = new TLGen_InputFileLocation_inputDocumentFileLocation();
-                        location.id = appUpdate.document.id;
-                        location.access_hash = appUpdate.document.access_hash;
-                        location.file_reference = appUpdate.document.file_reference;
-                        location.thumb_size = "";
-                        locationReplacement = new TLGen_InputFileLocation[1];
-                        locationReplacement[0] = location;
-                    }
-                } catch (Exception e) {
-                    result = null;
-                    FileLog.e(e);
-                }
-                if (result == null) {
-                    result = getFileReference(appUpdate.document, null, requester.location, needReplacement, locationReplacement);
-                }
-                if (result == null) {
-                    result = getFileReference(appUpdate.sticker, null, requester.location, needReplacement, locationReplacement);
                 }
             } else if (response instanceof TLGen_messages_WebPage) {
                 TLGen_messages_WebPage res = (TLGen_messages_WebPage) response;
