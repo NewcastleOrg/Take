@@ -615,7 +615,8 @@ jobs:
                   > "$TMP/selected"
 
               elif [[ -n "$SOURCE_BRANCH" &&
-                      -n "$COMMITS_INPUT" ]]; then
+                      (-n "$COMMITS_INPUT" ||
+                       -n "$COMMIT_RANGE" )]]; then
 
                 # Explicit allow-list.
                 # Keep source topology order.
