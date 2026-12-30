@@ -14670,7 +14670,7 @@ public class TLRPC {
             call_not_empty = hasFlag(flags, FLAG_24);
             fake = hasFlag(flags, FLAG_25);
             gigagroup = hasFlag(flags, FLAG_26);
-            noforwards = hasFlag(flags, FLAG_27);
+            noforwards = false;
             join_to_send = hasFlag(flags, FLAG_28);
             join_request = hasFlag(flags, FLAG_29);
             forum = hasFlag(flags, FLAG_30);
@@ -14853,7 +14853,7 @@ public class TLRPC {
             call_not_empty = hasFlag(flags, FLAG_24);
             fake = hasFlag(flags, FLAG_25);
             gigagroup = hasFlag(flags, FLAG_26);
-            noforwards = hasFlag(flags, FLAG_27);
+            noforwards = false;
             join_to_send = hasFlag(flags, FLAG_28);
             join_request = hasFlag(flags, FLAG_29);
             forum = hasFlag(flags, FLAG_30);
@@ -15024,7 +15024,7 @@ public class TLRPC {
             call_not_empty = hasFlag(flags, FLAG_24);
             fake = hasFlag(flags, FLAG_25);
             gigagroup = hasFlag(flags, FLAG_26);
-            noforwards = hasFlag(flags, FLAG_27);
+            noforwards = false;
             join_to_send = hasFlag(flags, FLAG_28);
             join_request = hasFlag(flags, FLAG_29);
             forum = hasFlag(flags, FLAG_30);
@@ -15187,7 +15187,7 @@ public class TLRPC {
             call_not_empty = hasFlag(flags, FLAG_24);
             fake = hasFlag(flags, FLAG_25);
             gigagroup = hasFlag(flags, FLAG_26);
-            noforwards = hasFlag(flags, FLAG_27);
+            noforwards = false;
             join_to_send = hasFlag(flags, FLAG_28);
             join_request = hasFlag(flags, FLAG_29);
             forum = hasFlag(flags, FLAG_30);
@@ -15344,7 +15344,7 @@ public class TLRPC {
             call_not_empty = hasFlag(flags, FLAG_24);
             fake = hasFlag(flags, FLAG_25);
             gigagroup = hasFlag(flags, FLAG_26);
-            noforwards = hasFlag(flags, FLAG_27);
+            noforwards = false;
             join_to_send = hasFlag(flags, FLAG_28);
             join_request = hasFlag(flags, FLAG_29);
             forum = hasFlag(flags, FLAG_30);
@@ -15493,7 +15493,7 @@ public class TLRPC {
             call_not_empty = hasFlag(flags, FLAG_24);
             fake = hasFlag(flags, FLAG_25);
             gigagroup = hasFlag(flags, FLAG_26);
-            noforwards = hasFlag(flags, FLAG_27);
+            noforwards = false;
             join_to_send = hasFlag(flags, FLAG_28);
             join_request = hasFlag(flags, FLAG_29);
             forum = hasFlag(flags, FLAG_30);
@@ -15624,7 +15624,7 @@ public class TLRPC {
             call_not_empty = hasFlag(flags, FLAG_24);
             fake = hasFlag(flags, FLAG_25);
             gigagroup = hasFlag(flags, FLAG_26);
-            noforwards = hasFlag(flags, FLAG_27);
+            noforwards = false;
             join_to_send = hasFlag(flags, FLAG_28);
             join_request = hasFlag(flags, FLAG_29);
             forum = hasFlag(flags, FLAG_30);
@@ -15766,7 +15766,7 @@ public class TLRPC {
             call_not_empty = hasFlag(flags, FLAG_24);
             fake = hasFlag(flags, FLAG_25);
             gigagroup = hasFlag(flags, FLAG_26);
-            noforwards = hasFlag(flags, FLAG_27);
+            noforwards = false;
             join_to_send = hasFlag(flags, FLAG_28);
             join_request = hasFlag(flags, FLAG_29);
             forum = hasFlag(flags, FLAG_30);
@@ -20026,7 +20026,7 @@ public class TLRPC {
             legacy = hasFlag(flags, FLAG_19);
             edit_hide = hasFlag(flags, FLAG_21);
             pinned = hasFlag(flags, FLAG_24);
-            noforwards = hasFlag(flags, FLAG_26);
+            noforwards = false;
             invert_media = hasFlag(flags, FLAG_27);
             flags2 = stream.readInt32(exception);
             offline = hasFlag(flags2, FLAG_1);
