@@ -81,7 +81,7 @@ final class SimBindDiagnostics {
 
     /** sim_bind_diagnostics of help.getAppConfig; may be read from any thread. */
     boolean isEnabled() {
-        return MessagesController.getInstance(account).config.simBindDiagnostics.get();
+        return false;
     }
 
     static String newId() {
