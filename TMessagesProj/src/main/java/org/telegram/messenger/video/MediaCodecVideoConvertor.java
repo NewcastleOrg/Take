@@ -56,6 +56,7 @@ public class MediaCodecVideoConvertor {
     private boolean legacyCodecSetup;
     // Set when the HEVC encoder refused the format, so retries go straight to AVC.
     private boolean forceAvc;
+    private boolean inu_preferHevc;
 
     public boolean convertVideo(ConvertVideoParams convertVideoParams) {
         if (convertVideoParams.isSticker) {
@@ -114,7 +115,8 @@ public class MediaCodecVideoConvertor {
         String selectedEncoderName = null;
 
         final boolean isWebm = convertVideoParams.isSticker;
-        boolean shouldUseHevc = isStory && !forceAvc;
+        inu_preferHevc = convertVideoParams.inu_preferHevc;
+        boolean shouldUseHevc = (isStory || inu_preferHevc) && !forceAvc;
         outputMimeType = isWebm ? "video/x-vnd.on2.vp9" : shouldUseHevc ? "video/hevc" : "video/avc";
 
         boolean canBeBrokenEncoder = false;
@@ -173,7 +175,7 @@ public class MediaCodecVideoConvertor {
                     }
 
                     if (encoder == null) {
-                        encoder = createEncoderForMimeType();
+                        encoder = createEncoderForMimeType(resultWidth, resultHeight, 30);
                     }
 
                     MediaFormat outputFormat = MediaFormat.createVideoFormat(outputMimeType, resultWidth, resultHeight);
@@ -377,7 +379,8 @@ public class MediaCodecVideoConvertor {
                 int videoIndex = MediaController.findTrack(extractor, false);
                 int audioIndex = bitrate != -1 && !muted && volume > 0 ? MediaController.findTrack(extractor, true) : -1;
                 boolean needConvertVideo = false;
-                if (videoIndex >= 0 && !extractor.getTrackFormat(videoIndex).getString(MediaFormat.KEY_MIME).equals(MediaController.VIDEO_MIME_TYPE)) {
+                if (videoIndex >= 0 && !extractor.getTrackFormat(videoIndex).getString(MediaFormat.KEY_MIME).equals(MediaController.VIDEO_MIME_TYPE)
+                        && (!convertVideoParams.inu_preferHevc || convertVideoParams.inu_originalQualityNeedsConvert)) {
                     needConvertVideo = true;
                 }
 
@@ -465,7 +468,7 @@ public class MediaCodecVideoConvertor {
                             }
 
                             if (encoder == null) {
-                                encoder = createEncoderForMimeType();
+                                encoder = createEncoderForMimeType(w, h, framerate);
                             }
 
                             if (BuildVars.LOGS_ENABLED) {
@@ -1061,14 +1064,17 @@ public class MediaCodecVideoConvertor {
         }
     }
 
-    private MediaCodec createEncoderForMimeType() throws IOException {
+    private MediaCodec createEncoderForMimeType(int width, int height, int framerate) throws IOException {
         MediaCodec encoder = null;//MediaCodec.createEncoderByType(outputMimeType);
         if (outputMimeType.equals("video/hevc") && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-            String encoderName = SharedConfig.findGoodHevcEncoder();
+            String encoderName = inu_preferHevc
+                    ? desu.inugram.helpers.media.OriginalVideoQualityHelper.findHevcEncoderName(width, height, framerate)
+                    : SharedConfig.findGoodHevcEncoder();
             if (encoderName != null) {
                 encoder = MediaCodec.createByCodecName(encoderName);
             }
-        } else {
+        }
+        if (encoder == null) {
             if (outputMimeType.equals("video/hevc")) {
                 outputMimeType = "video/avc";
             }
@@ -2049,6 +2055,10 @@ public class MediaCodecVideoConvertor {
             try {
                 String mime = types.remove(0);
                 format.setString(MediaFormat.KEY_MIME, mime);
+                String decoderName = new MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(format);
+                if (decoderName != null) {
+                    return MediaCodec.createByCodecName(decoderName);
+                }
                 return MediaCodec.createDecoderByType(mime);
             } catch (Exception e) {
                 if (exception == null) {
@@ -2091,6 +2101,8 @@ public class MediaCodecVideoConvertor {
         boolean muted;
         float volume;
         boolean isStory;
+        boolean inu_preferHevc;
+        boolean inu_originalQualityNeedsConvert;
         StoryEntry.HDRInfo hdrInfo;
         public ArrayList<MixedSoundInfo> soundInfos = new ArrayList<MixedSoundInfo>();
         int account;
@@ -2144,6 +2156,8 @@ public class MediaCodecVideoConvertor {
             params.muted = info.muted;
             params.volume = info.volume;
             params.isStory = info.isStory;
+            params.inu_preferHevc = info.inu_preferHevc;
+            params.inu_originalQualityNeedsConvert = info.inu_originalQualityNeedsConvert;
             params.hdrInfo = info.hdrInfo;
             params.isDark = info.isDark;
             params.wallpaperPeerId = info.wallpaperPeerId;
