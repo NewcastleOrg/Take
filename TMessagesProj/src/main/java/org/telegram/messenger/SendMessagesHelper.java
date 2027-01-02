@@ -9659,7 +9659,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 }
                 cover.recycle();
             }
-            if (document.mime_type.equals("image/webp") && editingMessageObject == null) {
+            if (document.mime_type.equals("image/webp") && editingMessageObject == null && !forceDocument) {
                 BitmapFactory.Options bmOptions = new BitmapFactory.Options();
                 try {
                     bmOptions.inJustDecodeBounds = true;
